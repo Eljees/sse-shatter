@@ -6,6 +6,8 @@ Find the byte that breaks your Server-Sent Events reader. Run the same response 
 
 **Node.js 20+ · ESM · zero dependencies · offline**
 
+**Try it in a browser.** [Download the standalone byte lab](https://raw.githubusercontent.com/projetocortesoficial/sse-shatter/main/examples/byte-lab.html) using Save As, or open [examples/byte-lab.html](examples/byte-lab.html) from a checkout of main. Move the cut from byte 52 to 53. The recovered letter changes without changing a single input byte. The demo works offline in English and Portuguese.
+
 ## Reproduce a lost character
 
 Run these commands from a checkout. No install step is needed.
