@@ -41,9 +41,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/projetocortesoficial/sse-shatter.git"
+    "url": "git+https://github.com/EwertonLealBR/sse-shatter.git"
   },
   "bugs": {
-    "url": "https://github.com/projetocortesoficial/sse-shatter/issues"
+    "url": "https://github.com/EwertonLealBR/sse-shatter/issues"
   }
 }
