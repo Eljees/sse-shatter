@@ -1,0 +1,136 @@
+# sse-shatter
+
+[English](README.md) · [Exemplos](examples/) · [Como contribuir](CONTRIBUTING.md)
+
+Descubra em qual byte seu leitor de Server-Sent Events perde texto. Passe a mesma resposta pelo **seu parser** de uma vez, byte a byte, em fragmentos reproduzíveis ou com uma interrupção no meio do evento. Repita a falha sem chave de API, servidor ou conversas reais de clientes.
+
+**Node.js 20+ · ESM · sem dependências · funciona offline**
+
+## Reproduza a perda de um caractere
+
+Na raiz do repositório, execute o comando abaixo. Não é preciso instalar nada.
+
+```sh
+node bin/cli.js check examples/broken.mjs --isolate
+```
+
+O exemplo com defeito decodifica cada fragmento por conta própria. Ele passa no primeiro caso e falha no seguinte. O comando **termina com código 1 de propósito**.
+
+```text
+FAIL {"ok":false,"checked":2,"case":"utf8","chunks":8,"reason":"value","index":0,"field":"data","offset":10,"isolation":{"checked":1,"match":"split:52"}}
+Replay with the same input and adapter. Replace generator flags with --case split:52
+```
+
+Na amostra sintética `delta`, o corte após 52 bytes separa os dois bytes de `ç` em `ação`. O primeiro fragmento termina em `C3` e o seguinte começa em `A7`. O campo `offset` indica a posição 10 **dentro dos dados do primeiro evento**, em unidades de código UTF-16. Já `split:52` conta bytes desde o começo da resposta.
+
+```sh
+node bin/cli.js check examples/streaming.mjs --case split:52
+node bin/cli.js check examples/streaming.mjs --all-cuts
+node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
+```
+
+Os resultados esperados são `PASS 1 case`, `PASS 291 cases` e `PASS 229 cases`. O [leitor incremental](examples/streaming.mjs) mantém o estado do decodificador entre os fragmentos e o finaliza uma vez. O [exemplo de Web Streams](examples/web.mjs) usa uma `Response` local e `TextDecoderStream`.
+
+## Teste o seu leitor
+
+Crie um módulo ES local de confiança. Exporte como padrão uma função que recebe um novo array de fragmentos `Uint8Array` a cada execução. Devolva os textos `data` dos eventos na ordem de chegada, em um array ou uma promessa que resolva para um array. Crie um leitor novo em cada chamada. O exemplo abaixo ilustra um leitor de texto que chama uma função ao receber eventos. Substitua a criação e a finalização pelas chamadas da sua implementação.
+
+```js
+import { createReader } from './my-reader.mjs';
+
+export default function parse(chunks) {
+  const out = [];
+  const reader = createReader(event => out.push(event.data));
+  const decoder = new TextDecoder();
+  for (const chunk of chunks) reader.feed(decoder.decode(chunk, { stream: true }));
+  reader.feed(decoder.decode());
+  reader.finish();
+  return out;
+}
+```
+
+Se o leitor em produção já recebe bytes, entregue os fragmentos diretamente a ele para testar a decodificação real. Para conferir metadados, use `--events` e devolva objetos com textos nos campos `{ data, event, id }`. O nome de evento padrão é `message`. O último ID válido persiste até ser redefinido e começa como texto vazio.
+
+```sh
+node bin/cli.js check my-adapter.mjs --fixture tool --seed 7 --trials 40 --json
+node bin/cli.js check my-adapter.mjs --file my-synthetic.sse --isolate
+```
+
+Teste a leitura SSE antes de interpretar JSON ou tratar `[DONE]`. Use uma amostra pequena com eventos conhecidos. Arquivos vazios ou sem delimitadores válidos podem produzir zero eventos.
+
+## Integração contínua em JavaScript
+
+O trecho abaixo funciona em um arquivo `.mjs` na raiz do repositório. O nome do pacote aponta para o próprio projeto. O arquivo [examples/ci.mjs](examples/ci.mjs) percorre as cinco amostras.
+
+```js
+import assert from 'node:assert/strict';
+import { check, fixture, reference, replay } from 'sse-shatter';
+import parse from './examples/streaming.mjs';
+
+const wire = fixture('delta');
+const result = await check(parse, wire, { allCuts: true, isolate: true });
+assert.ok(result.ok, JSON.stringify(result));
+
+assert.equal(reference(wire).length, 3);
+assert.deepEqual(replay(wire, 'split:52').map(chunk => chunk.length), [52, 88]);
+```
+
+Use `npm test` para conferir a biblioteca e a interface de linha de comando. Rode `node examples/ci.mjs` para testar todas as amostras. Para usar esta cópia em outro projeto local, adicione a pasta como dependência de desenvolvimento local. A execução independe de publicação no registro npm.
+
+## Escolha os cortes
+
+`check(parser, input, options)` aceita uma string ou um `Uint8Array`. A execução para na primeira falha. A sequência padrão passa por `whole`, `utf8`, `crlf`, `byte` e oito sementes a partir de 42. Dois planos podem gerar cortes iguais para a mesma entrada. `checked` conta as execuções principais. As tentativas de isolamento são contadas à parte.
+
+| Plano | O que o leitor recebe |
+| --- | --- |
+| `whole` | Um fragmento ou um array vazio se não houver bytes |
+| `utf8` | Um corte antes de cada byte de continuação UTF-8 |
+| `crlf` | Um corte dentro de cada par CRLF |
+| `byte` | Um byte de cada vez |
+| `seed:N` | Fragmentos reproduzíveis de 1 a 32 bytes, com possível sobra menor no fim |
+| `split:N` | Dois fragmentos separados após N bytes, 0 < N < tamanho em bytes |
+| `prefix:N` | Apenas os N primeiros bytes, 0 ≤ N < tamanho em bytes, seguidos do fim do fluxo |
+
+| Terminal | Biblioteca | Comportamento |
+| --- | --- | --- |
+| `--case split:52` | `only: 'split:52'` | Executa um único plano. Omita seed, trials e allCuts. |
+| `--seed N` | `seed: N` | Primeira semente inteira sem sinal de 32 bits. As seguintes avançam de um em um e reiniciam em zero após o limite. |
+| `--trials N` | `trials: N` | Faz de 0 a 256 execuções com semente além dos quatro planos básicos |
+| `--all-cuts` | `allCuts: true` | Acrescenta cada corte isolado e cada prefixo mais curto, inclusive o vazio |
+| `--isolate` | `isolate: true` | Testa isoladamente até 64 cortes do plano que falhou com vários fragmentos |
+| `--events` | `events: true` | Compara também nomes de eventos e IDs persistentes |
+| `--json` | objeto de resultado | Gera um relatório em JSON por verificação concluída |
+
+O isolamento procura o mesmo diagnóstico, inclusive a posição quando disponível. Isso não comprova a causa nem testa todas as combinações de fragmentos. Em caso de exceção, só a categoria é comparada para evitar expor a mensagem. Se nenhum corte se repetir isoladamente, use o plano original. Mantenha a mesma versão, os mesmos bytes, o adaptador e o modo de comparação.
+
+### Amostras sintéticas
+
+| `--fixture` | Cenário |
+| --- | --- |
+| `delta` (padrão) | CRLF, idiomas diferentes, emoji, JSON em várias linhas e `[DONE]` |
+| `tool` | Fragmentos de JSON que formam argumentos após a remontagem |
+| `edges` | BOM, CR isolado, campo de dados vazio, IDs herdados, NUL e fim incompleto |
+| `cutoff` | Evento completo seguido de um evento interrompido |
+| `malformed` | Evento SSE válido com valores JSON concatenados |
+
+Use `--file caminho` em lugar de `--fixture` para preservar os bytes de um arquivo local. O limite de entrada é de 65.536 bytes. O custo de `--all-cuts` cresce de forma quadrática e o limite é de 2.048 bytes. Esse modo testa cada corte isolado e cada prefixo menor. Combinações arbitrárias de cortes e prefixos ficam de fora.
+
+Para reproduzir o caso em outra linguagem, exporte um objeto JSON com `case` e um array `chunks` de textos em base64. Decodifique cada item separadamente, entregue os bytes ao leitor na ordem recebida e sinalize o fim do fluxo.
+
+```sh
+node bin/cli.js emit --fixture delta --case split:52
+```
+
+### Leitura do relatório
+
+O código de saída é `0` em caso de sucesso, `1` em caso de divergência ou falha do adaptador e `2` para erros de uso, de entrada ou de carregamento do módulo. `index` e `offset` começam em zero. `value` indica diferença no texto, `count` aponta uma divergência na contagem de eventos, `adapter-shape` indica formato de retorno inválido e `adapter-threw` cobre exceções e promessas rejeitadas. `--json` vale para verificações concluídas. Erros de uso vão para stderr.
+
+**Cuidados com dados e código.** A verificação executa o adaptador com as permissões do processo Node, sem isolamento nem limite de tempo próprio. Use módulos de confiança, arquivos regulares e um limite de tempo na integração contínua. O relatório omite valores dos eventos, caminhos e mensagens de exceção. O adaptador pode gravar logs por conta própria. `emit` exporta os bytes reais e base64 é reversível. Use amostras sintéticas ao compartilhar resultados.
+
+## Limites da verificação
+
+A [implementação de referência](src/reference.js) lê a entrada inteira e segue as regras de emissão de eventos do [padrão HTML, seções 9.2.5 e 9.2.6](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Ela une linhas de dados, aceita CR, LF e CRLF, remove um BOM inicial e descarta eventos pendentes no fim do fluxo. O JSON fica intacto. A comparação cobre o resultado da leitura. Não avalia tempo de entrega, reconexão, `retry`, transporte de rede ou execução de ferramentas.
+
+Os casos sintéticos foram inspirados em relatos de [corrupção de UTF-8 e de argumentos no jcode](https://github.com/1jehuang/jcode/issues/609) e [JSON incompleto no openai-go](https://github.com/openai/openai-go/issues/618). Esses relatos não demonstram a situação atual dos projetos. O [eventsource-parser](https://github.com/rexxars/eventsource-parser) oferece um leitor incremental e o [StreamLens](https://github.com/alexandrmotologa/streamlens) inspeciona fluxos por meio de um proxy. Aqui o foco é testar o leitor que você já usa com bytes controlados.
+
+[Licença MIT](LICENSE)

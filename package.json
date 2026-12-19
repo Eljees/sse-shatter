@@ -1,0 +1,49 @@
+{
+  "name": "sse-shatter",
+  "version": "0.1.0",
+  "description": "Find byte boundaries that break your Server-Sent Events parser. Offline fixtures, repeatable seeds and exact replays.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "bin": {
+    "sse-shatter": "./bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "index.js",
+    "index.d.ts",
+    "examples/",
+    "README.pt-BR.md",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/cli.js check examples/streaming.mjs --all-cuts"
+  },
+  "keywords": [
+    "sse",
+    "eventsource",
+    "testing",
+    "utf8",
+    "llm",
+    "streaming",
+    "fuzzing"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/projetocortesoficial/sse-shatter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/projetocortesoficial/sse-shatter/issues"
+  }
+}

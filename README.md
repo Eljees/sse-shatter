@@ -1,0 +1,136 @@
+# sse-shatter
+
+[Português do Brasil](README.pt-BR.md) · [Examples](examples/) · [Contributing](CONTRIBUTING.md)
+
+Find the byte that breaks your Server-Sent Events reader. Run the same response through **your parser** as one buffer, every byte separately, seeded fragments or a disconnected stream. Replay a failure without an API key, a server or a captured customer conversation.
+
+**Node.js 20+ · ESM · zero dependencies · offline**
+
+## Reproduce a lost character
+
+Run these commands from a checkout. No install step is needed.
+
+```sh
+node bin/cli.js check examples/broken.mjs --isolate
+```
+
+The included broken reader decodes each chunk separately. It passes the whole-buffer case and fails the next one. The command **intentionally exits 1**.
+
+```text
+FAIL {"ok":false,"checked":2,"case":"utf8","chunks":8,"reason":"value","index":0,"field":"data","offset":10,"isolation":{"checked":1,"match":"split:52"}}
+Replay with the same input and adapter. Replace generator flags with --case split:52
+```
+
+In the synthetic `delta` fixture, byte 52 lands between the two UTF-8 bytes of `ç` in `ação`. The first chunk ends in `C3` and the next starts with `A7`. The comparison pinpoints the affected character at offset 10 **inside the first event's data**. The offset counts UTF-16 code units, while the replay uses bytes from the start of the stream.
+
+```sh
+node bin/cli.js check examples/streaming.mjs --case split:52
+node bin/cli.js check examples/streaming.mjs --all-cuts
+node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
+```
+
+Expected results are `PASS 1 case`, `PASS 291 cases` and `PASS 229 cases`. The working [incremental reader](examples/streaming.mjs) preserves decoder state and flushes once at the end. The [Web Streams example](examples/web.mjs) uses a local `Response` and `TextDecoderStream`.
+
+## Bring your parser
+
+Create a trusted local ES module with a default function. Each invocation receives a fresh array of `Uint8Array` chunks. Return an array of dispatched `data` strings, synchronously or through a promise, in arrival order. Start a fresh reader each time. The adapter below is a sketch for a callback-based text parser. Substitute your own factory and finish method.
+
+```js
+import { createReader } from './my-reader.mjs';
+
+export default function parse(chunks) {
+  const out = [];
+  const reader = createReader(event => out.push(event.data));
+  const decoder = new TextDecoder();
+  for (const chunk of chunks) reader.feed(decoder.decode(chunk, { stream: true }));
+  reader.feed(decoder.decode());
+  reader.finish();
+  return out;
+}
+```
+
+If the production reader accepts bytes, pass chunks straight to it and test its own decoder. To check metadata, pass `--events` and return objects with string fields `{ data, event, id }`. The default event name is `message`. The last valid ID carries over until reset and starts as an empty string.
+
+```sh
+node bin/cli.js check my-adapter.mjs --fixture tool --seed 7 --trials 40 --json
+node bin/cli.js check my-adapter.mjs --file my-synthetic.sse --isolate
+```
+
+Use a reader at the SSE layer before JSON parsing or provider-specific handling of `[DONE]`. Feed it a small fixture with known events. An empty or unframed file may legitimately yield zero events.
+
+## A CI test in JavaScript
+
+The following works as an `.mjs` file at the repository root using the package's self-reference. See [examples/ci.mjs](examples/ci.mjs) for the complete fixture loop.
+
+```js
+import assert from 'node:assert/strict';
+import { check, fixture, reference, replay } from 'sse-shatter';
+import parse from './examples/streaming.mjs';
+
+const wire = fixture('delta');
+const result = await check(parse, wire, { allCuts: true, isolate: true });
+assert.ok(result.ok, JSON.stringify(result));
+
+assert.equal(reference(wire).length, 3);
+assert.deepEqual(replay(wire, 'split:52').map(chunk => chunk.length), [52, 88]);
+```
+
+Run `npm test` to verify the library and CLI. Run `node examples/ci.mjs` to check all five fixtures. To use a checkout from another local project, add its directory as a local development dependency. No registry release is required.
+
+## Select a case
+
+`check(parser, input, options)` accepts a string or `Uint8Array`. It stops at the first failure. The default suite runs `whole`, `utf8`, `crlf`, `byte`, then eight seeds starting at 42. Different plans can produce identical boundaries for a given input. `checked` counts invocations, excluding isolation probes.
+
+| Plan | What reaches the adapter |
+| --- | --- |
+| `whole` | One buffer, or an empty array for empty input |
+| `utf8` | A boundary before each UTF-8 continuation byte |
+| `crlf` | A cut inside every CRLF pair |
+| `byte` | One byte at a time |
+| `seed:N` | Repeatable 1–32 byte chunks, last chunk may be shorter |
+| `split:N` | Two chunks separated after N bytes, 0 < N < byte length |
+| `prefix:N` | Only the first N bytes, 0 ≤ N < byte length, then EOF |
+
+| CLI | Library | Behavior |
+| --- | --- | --- |
+| `--case split:52` | `only: 'split:52'` | Run exactly one plan. Omit seed, trials and allCuts. |
+| `--seed N` | `seed: N` | First unsigned 32-bit seed, subsequent seeds increment with wraparound |
+| `--trials N` | `trials: N` | 0–256 seeded runs in addition to the four basic plans |
+| `--all-cuts` | `allCuts: true` | Add every single split and every shorter prefix, including zero |
+| `--isolate` | `isolate: true` | Try up to 64 individual boundaries from a failing multi-cut plan |
+| `--events` | `events: true` | Also compare event names and persistent IDs |
+| `--json` | result object | One machine-readable report for a completed check |
+
+Isolation looks for the same diagnostic signature, including position when available. It cannot prove a root cause or find every combination of cuts. For a thrown exception, only the category survives redaction. If no single cut matches, replay the original case. Keep the same package version, input bytes, adapter and event mode.
+
+### Supply synthetic data
+
+| `--fixture` | Exercises |
+| --- | --- |
+| `delta` (default) | CRLF, multiple languages, emoji, multiline JSON and `[DONE]` |
+| `tool` | Escaped JSON fragments that become arguments only after reassembly |
+| `edges` | BOM, CR-only lines, empty data, inherited IDs, NUL and an unfinished tail |
+| `cutoff` | Complete event followed by a partial event |
+| `malformed` | Valid SSE framing containing concatenated JSON values |
+
+Supply `--file path` instead of `--fixture` to preserve local bytes. Input is limited to 65,536 bytes. `--all-cuts` is quadratic and limited to 2,048 bytes. It covers every *single* boundary and shorter prefix, without enumerating arbitrary partitions or prefix/partition combinations.
+
+For a non-JavaScript client, export one plan as a JSON object with a `case` and an ordered `chunks` array of base64 strings. Decode each item separately, feed it to the reader, then signal EOF.
+
+```sh
+node bin/cli.js emit --fixture delta --case split:52
+```
+
+### Interpret the report
+
+Exit codes are `0` for success, `1` for a mismatch or adapter failure and `2` for usage, input or module-loading errors. Reports use zero-based `index` and `offset`. `value` means a string differs, `count` means event totals differ, `adapter-shape` means an invalid return type and `adapter-threw` covers exceptions or rejected promises. `--json` applies to completed checks. Usage errors go to stderr.
+
+**Trust boundary.** A check imports and executes local code with the privileges of your Node process. Use trusted adapters and regular files only. The tool has no sandbox or execution timeout. Configure a CI timeout. Check reports omit event values, file paths and thrown messages. Adapter logs remain under your control. `emit` exports actual bytes, and base64 is reversible. Use synthetic inputs in shared outputs.
+
+## What a pass covers
+
+The [whole-buffer reference](src/reference.js) follows the dispatched-event rules in [WHATWG HTML §§9.2.5–6](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). It joins data lines, honors CR, LF and CRLF, strips one leading BOM and discards a pending event at EOF. It leaves JSON untouched. Event timing, reconnection, `retry`, network transport and tool execution are outside this comparison.
+
+Two public reports describe [split UTF-8 and damaged tool output in jcode](https://github.com/1jehuang/jcode/issues/609) and [incomplete JSON in openai-go](https://github.com/openai/openai-go/issues/618). These motivated synthetic cases. The suite makes no claim about the current state of either project. [eventsource-parser](https://github.com/rexxars/eventsource-parser) provides an incremental parser, while [StreamLens](https://github.com/alexandrmotologa/streamlens) inspects streams through a proxy. Use this harness to test your existing reader directly with controlled bytes.
+
+[MIT license](LICENSE)
