@@ -4,7 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>sse-shatter / UTF-8</title>
+<title>UTF-8 byte lab · sse-shatter</title>
+<meta name="description" content="Move a single byte boundary in a streamed SSE response. Compare two decoders and reproduce the exact split in Node.js.">
+<meta property="og:title" content="How a one-byte shift changes “ação” · sse-shatter">
+<meta property="og:description" content="Explore UTF-8 streaming errors in an interactive example. English and Portuguese.">
+<meta property="og:type" content="website">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#142321;--paper:#f7f7f2;--quiet:#495c58;--line:#bfcac6;--fail:#ae321a;--ok:#006346;--mono:Consolas,"Liberation Mono",monospace}
@@ -150,6 +154,11 @@ function render() {
   $('check').textContent = failed ? t.fail : t.pass;
   $('check').classList.toggle('bad', failed);
   $('command').textContent = 'node bin/cli.js check examples/broken.mjs --fixture delta --case split:' + position;
+  // Share a reproducible offset without sending any sample text to a server.
+  if (location.protocol === 'https:' || location.protocol === 'http:') {
+    const fragment = '#' + language + '-' + position;
+    if (location.hash !== fragment) history.replaceState(null, '', fragment);
+  }
 }
 function translate() {
   document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en';
@@ -165,6 +174,15 @@ $('prev').onclick = () => { $('offset').stepDown(); render(); };
 $('next').onclick = () => { $('offset').stepUp(); render(); };
 $('reset').onclick = () => { $('offset').value = '52'; render(); };
 $('lang').onclick = () => { language = language === 'pt' ? 'en' : 'pt'; translate(); };
-translate();
+function loadCut() {
+  const match = /^#(pt|en)-(5[0-9]|6[0-5])$/.exec(location.hash);
+  if (match) {
+    language = match[1];
+    $('offset').value = match[2];
+  }
+  translate();
+}
+window.addEventListener('hashchange', loadCut);
+loadCut();
 </script>
 </html>

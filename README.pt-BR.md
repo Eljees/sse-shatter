@@ -6,7 +6,7 @@ Descubra em qual byte seu leitor de Server-Sent Events perde texto. Passe a mesm
 
 **Node.js 20+ · ESM · sem dependências · funciona offline**
 
-**Teste no navegador.** Use “Salvar como” para [baixar o exemplo em HTML](https://raw.githubusercontent.com/EwertonLealBR/sse-shatter/main/examples/byte-lab.html) ou abra [examples/byte-lab.html](examples/byte-lab.html) na cópia local da branch main. Mova o corte do byte 52 para o 53 e veja o “ç” voltar. A demonstração funciona sem internet, em português e inglês.
+**Teste no navegador.** Abra [docs/index.html](docs/index.html) na cópia local da branch main. Mova o corte do byte 52 para o 53 e veja o “ç” voltar. A demonstração funciona sem internet, em português e inglês.
 
 ## Reproduza a perda de um caractere
 
