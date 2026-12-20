@@ -123,6 +123,19 @@ Para reproduzir o caso em outra linguagem, exporte um objeto JSON com `case` e u
 node bin/cli.js emit --fixture delta --case split:52
 ```
 
+Na raiz do repositório, rode o [exemplo em Python 3](examples/replay.py). Só esse exemplo requer Python e usa apenas a biblioteca padrão.
+
+```sh
+node bin/cli.js emit --fixture delta --case split:52 | python3 examples/replay.py
+```
+
+O corte separa os dois bytes do `ç` em `ação`. Ao decodificar cada bloco isoladamente, cada metade vira `U+FFFD`. Um único decodificador incremental guarda o primeiro byte para a próxima leitura. O exemplo finaliza a decodificação uma única vez no fim do fluxo, confere a palavra e exibe as duas linhas a seguir sem analisar eventos SSE nem imprimir o conteúdo do fluxo.
+
+```text
+Independent decoding: two replacement characters
+Incremental decoding: OK
+```
+
 ### Leitura do relatório
 
 O código de saída é `0` em caso de sucesso, `1` em caso de divergência ou falha do adaptador e `2` para erros de uso, de entrada ou de carregamento do módulo. `index` e `offset` começam em zero. `value` indica diferença no texto, `count` aponta uma divergência na contagem de eventos, `adapter-shape` indica formato de retorno inválido e `adapter-threw` cobre exceções e promessas rejeitadas. `--json` vale para verificações concluídas. Erros de uso vão para stderr.

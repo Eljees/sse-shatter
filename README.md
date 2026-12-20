@@ -123,6 +123,19 @@ For a non-JavaScript client, export one plan as a JSON object with a `case` and 
 node bin/cli.js emit --fixture delta --case split:52
 ```
 
+Try the [Python 3 example](examples/replay.py) from a checkout. Only this example needs Python, and it uses the standard library.
+
+```sh
+node bin/cli.js emit --fixture delta --case split:52 | python3 examples/replay.py
+```
+
+The cut splits the two bytes of `ç` in `ação`. Decoding each chunk separately replaces each half with `U+FFFD`. A single incremental decoder carries the first byte into the next read. The example flushes it once at EOF, checks the word and prints these two lines without parsing SSE or printing the stream.
+
+```text
+Independent decoding: two replacement characters
+Incremental decoding: OK
+```
+
 ### Interpret the report
 
 Exit codes are `0` for success, `1` for a mismatch or adapter failure and `2` for usage, input or module-loading errors. Reports use zero-based `index` and `offset`. `value` means a string differs, `count` means event totals differ, `adapter-shape` means an invalid return type and `adapter-threw` covers exceptions or rejected promises. `--json` applies to completed checks. Usage errors go to stderr.
