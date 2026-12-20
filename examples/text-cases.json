@@ -1,0 +1,216 @@
+[
+  {
+    "id": "chat.utf8",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"diagnóstico — ñandú 🚀\"}}]}\n\n",
+    "deltas": [
+      "diagnóstico — ñandú 🚀"
+    ]
+  },
+  {
+    "id": "chat.compact",
+    "format": "chat",
+    "wire": "data:{\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "chat.crlf",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\r\n\r\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "chat.cr",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\r\r",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "chat.bom",
+    "format": "chat",
+    "wire": "\uFEFFdata: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "chat.double-bom",
+    "format": "chat",
+    "wire": "\uFEFF\uFEFFdata: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n\n",
+    "deltas": []
+  },
+  {
+    "id": "chat.late-bom",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\n\uFEFFdata: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n\n",
+    "deltas": [
+      "A"
+    ]
+  },
+  {
+    "id": "chat.embedded-bom",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"á\uFEFFB\"}}]}\n\n",
+    "deltas": [
+      "á\uFEFFB"
+    ]
+  },
+  {
+    "id": "chat.multiline",
+    "format": "chat",
+    "wire": "data: {\ndata: \"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "chat.no-lf",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}",
+    "deltas": []
+  },
+  {
+    "id": "chat.one-lf",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n",
+    "deltas": []
+  },
+  {
+    "id": "chat.partial-tail",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n",
+    "deltas": [
+      "A"
+    ]
+  },
+  {
+    "id": "chat.two-events",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n\n",
+    "deltas": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "id": "chat.stop",
+    "format": "chat",
+    "wire": ": ping\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"á\"}}]}\n\ndata: [DONE]\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.utf8",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"diagnóstico — ñandú 🚀\"}}\n\n",
+    "deltas": [
+      "diagnóstico — ñandú 🚀"
+    ]
+  },
+  {
+    "id": "messages.compact",
+    "format": "messages",
+    "wire": "data:{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.crlf",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\r\n\r\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.cr",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\r\r",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.bom",
+    "format": "messages",
+    "wire": "\uFEFFdata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.double-bom",
+    "format": "messages",
+    "wire": "\uFEFF\uFEFFdata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n\n",
+    "deltas": []
+  },
+  {
+    "id": "messages.late-bom",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\n\n\uFEFFdata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"B\"}}\n\n",
+    "deltas": [
+      "A"
+    ]
+  },
+  {
+    "id": "messages.embedded-bom",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\uFEFFB\"}}\n\n",
+    "deltas": [
+      "á\uFEFFB"
+    ]
+  },
+  {
+    "id": "messages.multiline",
+    "format": "messages",
+    "wire": "data: {\ndata: \"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n\n",
+    "deltas": [
+      "á"
+    ]
+  },
+  {
+    "id": "messages.no-lf",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}",
+    "deltas": []
+  },
+  {
+    "id": "messages.one-lf",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n",
+    "deltas": []
+  },
+  {
+    "id": "messages.partial-tail",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\n\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"B\"}}\n",
+    "deltas": [
+      "A"
+    ]
+  },
+  {
+    "id": "messages.two-events",
+    "format": "messages",
+    "wire": "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\n\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"B\"}}\n\n",
+    "deltas": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "id": "messages.stop",
+    "format": "messages",
+    "wire": ": ping\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"á\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+    "deltas": [
+      "á"
+    ]
+  }
+]

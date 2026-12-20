@@ -14,7 +14,9 @@ export default async function web(chunks) {
 
 async function readEvents(response) {
   const events = [];
-  const text = response.body.pipeThrough(new TextDecoderStream());
+  const decoder = new TextDecoderStream('utf-8', { ignoreBOM: true });
+  const text = response.body.pipeThrough(decoder);
+  let atStart = true;
   let pending = '';
   let skipLF = false;
   let id = '';
@@ -22,6 +24,11 @@ async function readEvents(response) {
   let data = [];
   for await (const part of text) {
     for (const char of part) {
+      // Some chunks decode to an empty string before the first character.
+      if (atStart) {
+        atStart = false;
+        if (char === '\uFEFF') continue;
+      }
       if (skipLF) {
         skipLF = false;
         if (char === '\n') continue;
