@@ -1,6 +1,6 @@
 export type Input = string | Uint8Array;
 export type Plan = 'whole' | 'byte' | 'utf8' | 'crlf' |
-  `seed:${number}` | `split:${number}` | `prefix:${number}`;
+  `seed:${number}` | `split:${number}` | `prefix:${number}` | `prefix:${number}@split:${number}`;
 export type Fixture = 'delta' | 'tool' | 'edges' | 'cutoff' | 'malformed';
 export interface SSEEvent {
   data: string;

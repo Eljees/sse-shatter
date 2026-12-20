@@ -147,6 +147,14 @@ Use `npm test` para conferir a biblioteca e a interface de linha de comando. Rod
 | `seed:N` | Fragmentos reproduzíveis de 1 a 32 bytes, com possível sobra menor no fim |
 | `split:N` | Dois fragmentos separados após N bytes, 0 < N < tamanho em bytes |
 | `prefix:N` | Apenas os N primeiros bytes, 0 ≤ N < tamanho em bytes, seguidos do fim do fluxo |
+| `prefix:N@split:K` | Duas leituras e fim do fluxo. Leia K bytes e depois N−K bytes, com 0 < K < N < tamanho em bytes. |
+
+Simule uma queda de conexão depois do primeiro evento com um corte dentro do `ç`. As duas leituras entregam 52 e 65 bytes. O leitor deve emitir o primeiro evento uma única vez e descartar o segundo, que ficou incompleto. Esse plano exige seleção explícita. A busca padrão e `--all-cuts` mantêm o mesmo custo e a mesma quantidade de casos.
+
+```sh
+node bin/cli.js check examples/web.mjs --fixture delta --events --case prefix:117@split:52
+node bin/cli.js emit --fixture delta --case prefix:117@split:52
+```
 
 | Terminal | Biblioteca | Comportamento |
 | --- | --- | --- |
