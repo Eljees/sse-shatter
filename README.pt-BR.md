@@ -6,7 +6,9 @@ Descubra em qual byte seu leitor de Server-Sent Events perde texto. Passe a mesm
 
 **Node.js 20+ · ESM · sem dependências · funciona offline**
 
-**Teste no navegador.** Abra [docs/index.html](docs/index.html) na cópia local da branch main. Mova o corte do byte 52 para o 53 e veja o “ç” voltar. A demonstração funciona sem internet, em português e inglês.
+**[Teste no navegador](https://ewertonlealbr.github.io/sse-shatter/#pt-52)** · [Compare com o byte 53](https://ewertonlealbr.github.io/sse-shatter/#pt-53)
+
+Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endereço para reproduzir o mesmo corte ou abra [docs/index.html](docs/index.html) sem internet.
 
 ## Reproduza a perda de um caractere
 
@@ -32,6 +34,17 @@ node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
 ```
 
 Os resultados esperados são `PASS 1 case`, `PASS 291 cases` e `PASS 229 cases`. O [leitor incremental](examples/streaming.mjs) mantém o estado do decodificador entre os fragmentos e o finaliza uma vez. O [exemplo de Web Streams](examples/web.mjs) usa uma `Response` local e `TextDecoderStream`.
+
+## Teste com uma biblioteca de streaming
+
+O [adaptador opcional de eventsource-parser](examples/eventsource-parser.mjs) preserva o estado do leitor UTF-8 e o último ID de evento entre chamadas. Em uma cópia limpa com Node 22.12 ou superior, rode
+
+```sh
+npm install --ignore-scripts --no-save --no-package-lock eventsource-parser@4.1.3
+node bin/cli.js check examples/eventsource-parser.mjs --events --fixture delta --all-cuts
+```
+
+O exemplo `delta` executa 291 verificações. Repita com `tool`, `edges`, `cutoff` e `malformed` para chegar a 1.157 no total. Apenas esse exemplo depende da biblioteca externa. Um evento SSE pode transportar JSON inválido sem quebrar o protocolo.
 
 ## Teste o seu leitor
 

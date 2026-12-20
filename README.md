@@ -6,7 +6,9 @@ Find the byte that breaks your Server-Sent Events reader. Run the same response 
 
 **Node.js 20+ · ESM · zero dependencies · offline**
 
-**Try it in a browser.** Open [docs/index.html](docs/index.html) from a checkout of main. Move the cut from byte 52 to 53. The recovered letter changes without changing a single input byte. The demo works offline in English and Portuguese.
+**[Try the interactive byte lab](https://ewertonlealbr.github.io/sse-shatter/#en-52)** · [Compare byte 53](https://ewertonlealbr.github.io/sse-shatter/#en-53)
+
+Move the cut from byte 52 to 53. The recovered letter changes without changing a single input byte. Share the URL to replay that cut, or open [docs/index.html](docs/index.html) offline.
 
 ## Reproduce a lost character
 
@@ -32,6 +34,17 @@ node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
 ```
 
 Expected results are `PASS 1 case`, `PASS 291 cases` and `PASS 229 cases`. The working [incremental reader](examples/streaming.mjs) preserves decoder state and flushes once at the end. The [Web Streams example](examples/web.mjs) uses a local `Response` and `TextDecoderStream`.
+
+## Test a real SSE library
+
+The [optional eventsource-parser adapter](examples/eventsource-parser.mjs) preserves UTF-8 decoder state and the last event ID across callbacks. Try it in a clean checkout with Node 22.12+:
+
+```sh
+npm install --ignore-scripts --no-save --no-package-lock eventsource-parser@4.1.3
+node bin/cli.js check examples/eventsource-parser.mjs --events --fixture delta --all-cuts
+```
+
+The delta fixture runs 291 checks. Repeat with `tool`, `edges`, `cutoff` and `malformed` for 1,157 checks in total. Only this example needs the external library. An SSE event can carry invalid JSON without breaking the transport.
 
 ## Bring your parser
 
