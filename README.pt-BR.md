@@ -149,6 +149,14 @@ Independent decoding: two replacement characters
 Incremental decoding: OK
 ```
 
+O exemplo também confere o tamanho do primeiro bloco e os bytes ao redor do corte. O rótulo `split:52` sozinho não comprova onde houve a divisão. Para testar a integração opcional com Python 3.10 ou superior e Node.js 20 ou superior, use
+
+```sh
+python3 -I -B -m unittest discover -s test -p 'test_python_replay.py' -v
+```
+
+No Windows, troque `python3` por `python`. A suíte cobre cortes vizinhos, posição incorreta no rótulo e caractere final truncado. O exemplo verifica uma divisão fictícia e não autentica o conteúdo de fluxos arbitrários.
+
 ### Leitura do relatório
 
 O código de saída é `0` em caso de sucesso, `1` em caso de divergência ou falha do adaptador e `2` para erros de uso, de entrada ou de carregamento do módulo. `index` e `offset` começam em zero. `value` indica diferença no texto, `count` aponta uma divergência na contagem de eventos, `adapter-shape` indica formato de retorno inválido e `adapter-threw` cobre exceções e promessas rejeitadas. `--json` vale para verificações concluídas. Erros de uso vão para stderr.

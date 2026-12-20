@@ -149,6 +149,14 @@ Independent decoding: two replacement characters
 Incremental decoding: OK
 ```
 
+The Python example also verifies the first chunk length and the bytes around the split. A label such as `split:52` alone cannot establish the cut. To run the optional integration tests with Python 3.10+ and Node.js 20+, use
+
+```sh
+python3 -I -B -m unittest discover -s test -p 'test_python_replay.py' -v
+```
+
+On Windows, substitute `python` for `python3`. The test covers adjacent cuts, a mislabeled offset and a truncated final character. This example checks a synthetic boundary and does not authenticate arbitrary stream contents.
+
 ### Interpret the report
 
 Exit codes are `0` for success, `1` for a mismatch or adapter failure and `2` for usage, input or module-loading errors. Reports use zero-based `index` and `offset`. `value` means a string differs, `count` means event totals differ, `adapter-shape` means an invalid return type and `adapter-threw` covers exceptions or rejected promises. `--json` applies to completed checks. Usage errors go to stderr.

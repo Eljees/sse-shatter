@@ -11,6 +11,10 @@ def replay(record):
     if record["case"] != "split:52" or not isinstance(encoded, list) or len(encoded) != 2:
         raise ValueError
     chunks = [base64.b64decode(item, validate=True) for item in encoded]
+    # Verify the actual boundary, even if the case label was copied by hand.
+    first, last = chunks
+    if len(first) != 52 or not first.endswith(b"a\xc3") or not last.startswith(b"\xa7\xc3\xa3o"):
+        raise ValueError
 
     # The two bytes of ç straddle the cut. A fresh decoder loses both halves.
     separate = [chunk.decode("utf-8", errors="replace") for chunk in chunks]
@@ -21,7 +25,8 @@ def replay(record):
     decoder = codecs.getincrementaldecoder("utf-8")()
     parts = [decoder.decode(chunk) for chunk in chunks]
     parts.append(decoder.decode(b"", final=True))
-    if "ação" not in "".join(parts):
+    restored = "".join(parts)
+    if "ação" not in restored or "\ufffd" in restored:
         raise ValueError
 
 
