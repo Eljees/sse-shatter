@@ -147,6 +147,14 @@ Run `npm test` to verify the library and CLI. Run `node examples/ci.mjs` to chec
 | `seed:N` | Repeatable 1–32 byte chunks, last chunk may be shorter |
 | `split:N` | Two chunks separated after N bytes, 0 < N < byte length |
 | `prefix:N` | Only the first N bytes, 0 ≤ N < byte length, then EOF |
+| `prefix:N@split:K` | Two reads, then EOF. Read K bytes and then N−K bytes, with 0 < K < N < byte length. |
+
+Try a disconnect after the first event with a split inside `ç`. The two reads deliver 52 and 65 bytes. The reader should emit the first event exactly once and discard the unfinished second one. This plan is explicit only. Default searches and `--all-cuts` keep the same cost and case counts.
+
+```sh
+node bin/cli.js check examples/web.mjs --fixture delta --events --case prefix:117@split:52
+node bin/cli.js emit --fixture delta --case prefix:117@split:52
+```
 
 | CLI | Library | Behavior |
 | --- | --- | --- |
