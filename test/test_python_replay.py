@@ -61,3 +61,31 @@ class PythonReplay(unittest.TestCase):
     def test_bad_input_never_echoes_payload(self):
         for payload in (b"PRIVATE", b"null", b"{}", b'{"case":"split:52","chunks":["PRIVATE!",""]}'):
             self.assert_rejected(payload)
+
+
+class PortableTextCases(unittest.TestCase):
+    def probe(self, *args):
+        return subprocess.run(
+            [sys.executable, "-I", "-B", "examples/check_text.py", *args],
+            cwd=ROOT, capture_output=True, timeout=10,
+        )
+
+    def test_portable_cases(self):
+        result = self.probe()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"checked": 2394, "failed": 0})
+
+    def test_broken_reader(self):
+        for name, count in [("chat.utf8", 76), ("messages.utf8", 108)]:
+            with self.subTest(name=name):
+                result = self.probe("--broken", name)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {
+                    "checked": count, "failed": 9,
+                    "first": {"id": name, "plan": "byte", "reason": "deltas"},
+                })
+
+    def test_unknown_case(self):
+        result = self.probe("unknown")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")

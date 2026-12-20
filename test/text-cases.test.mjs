@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { reference, replay } from 'sse-shatter';
+import { checkText, readExample } from '../examples/check-text.mjs';
+import web from '../examples/web.mjs';
+
+const cases = JSON.parse(readFileSync(new URL('../examples/text-cases.json', import.meta.url)));
+const cli = fileURLToPath(new URL('../examples/check-text.mjs', import.meta.url));
+const total = cases.reduce((n, c) => n + Buffer.byteLength(c.wire) + 1, 0);
+
+test('the portable cases have distinct IDs and match whole-buffer framing', () => {
+  assert.equal(new Set(cases.map(c => c.id)).size, 28);
+  assert.equal(cases.length, 28);
+  for (const { id, format, wire, deltas } of cases) {
+    assert.ok(id.startsWith(format + '.'));
+    const events = reference(wire);
+    const values = events.filter(e => e.data !== '[DONE]').map(e => JSON.parse(e.data));
+    const text = values.filter(v => v.type !== 'message_stop').map(v => format === 'chat'
+      ? v.choices[0].delta.content : v.delta.text);
+    assert.deepEqual(text, deltas, id);
+  }
+});
+
+test('one whole read, one byte at a time, and every two-chunk split', async () => {
+  assert.equal(total, 2394);
+  assert.deepEqual(await checkText(readExample), { checked: total, failed: 0 });
+  assert.deepEqual(await checkText(async (...args) => readExample(...args), 'messages.utf8'),
+    { checked: 108, failed: 0 });
+});
+
+test('Web Streams keeps the second BOM, including when the first one is split', async () => {
+  for (const { id, wire } of cases.filter(c => c.id.includes('bom'))) {
+    const expected = reference(wire);
+    for (const plan of ['whole', 'byte', 'split:1', 'split:2', 'split:3', 'utf8']) {
+      assert.deepEqual(await web(replay(wire, plan)), expected, id + ' ' + plan);
+    }
+  }
+});
+
+test('adapter failures identify a plan without including output or error text', async () => {
+  const wrong = await checkText(() => ['private value'], 'chat.utf8');
+  const threw = await checkText(() => { throw Error('private error'); }, 'chat.utf8');
+  for (const [result, reason] of [[wrong, 'deltas'], [threw, 'reader-threw']]) {
+    assert.deepEqual(result, { checked: 76, failed: 76, first: { id: 'chat.utf8', plan: 'whole', reason } });
+  }
+  await assert.rejects(checkText(null), TypeError);
+  await assert.rejects(checkText(readExample, 'missing'), RangeError);
+});
+
+test('CLI distinguishes broken examples and usage errors', () => {
+  for (const [id, checked] of [['chat.utf8', 76], ['messages.utf8', 108]]) {
+    const p = spawnSync(process.execPath, [cli, '--broken', id], { encoding: 'utf8' });
+    assert.equal(p.status, 1);
+    assert.deepEqual(JSON.parse(p.stdout), { checked, failed: 9, first: { id, plan: 'byte', reason: 'deltas' } });
+  }
+  const invalid = spawnSync(process.execPath, [cli, 'missing'], { encoding: 'utf8' });
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, '');
+});

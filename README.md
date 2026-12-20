@@ -58,6 +58,25 @@ if (!result.ok) process.exitCode = 1;
 
 [The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
 
+## Replay 28 text cases in any language
+
+[Download the fixtures](examples/text-cases.json). A reader can decode every byte correctly and still drop a whole event if it only looks for `data: ` with a space. Try `chat.compact`, which has no space, and `chat.one-lf`, which has no terminating blank line.
+
+Run either example from the project root. Both use the same file.
+
+```sh
+node examples/check-text.mjs
+python -I -B examples/check_text.py
+```
+
+Expect `{"checked":2394,"failed":0}`. Add `--broken chat.utf8` to either command for a deliberate failure. Of 74 single cuts, eight split a character. Reading byte by byte fails too. The whole buffer passes. These are synthetic cases, not a production error rate.
+
+- Encode each `wire` as UTF-8, preserving all line endings and U+FEFF characters. Start a fresh reader for each run. Feed it all bytes at once, one byte at a time, then as two chunks at each interior byte offset.
+- Pass the `format` (`chat` or `messages`) and chunks to your reader. Compare the ordered list of emitted text fragments with `deltas`, including the empty list. In [JavaScript](examples/check-text.mjs), call `await checkText(read, 'chat.compact')`. In [Python 3.10+](examples/check_text.py), call `check_text(read, 'chat.compact')`. Omit the ID to run all cases.
+- These are minimal [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) and [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) fragments for framing tests. An SDK may require additional lifecycle events. The expected text follows [SSE dispatch rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remove one leading BOM, join consecutive data fields with LF and discard an unfinished event at EOF. An application may separately report a truncated response.
+
+The included Node readers handle the leading BOM explicitly to avoid [a split decoding issue](https://github.com/nodejs/node/issues/67561). `double-bom` and `embedded-bom` check that a second or internal U+FEFF survives decoding.
+
 ## Test a real SSE library
 
 The [optional eventsource-parser adapter](examples/eventsource-parser.mjs) preserves UTF-8 decoder state and the last event ID across callbacks. Try it in a clean checkout with Node 22.12+:

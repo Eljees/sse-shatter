@@ -1,0 +1,84 @@
+"""Offline SSE text cases. Python 3.10+, standard library only."""
+import argparse
+import codecs
+import json
+from pathlib import Path
+import re
+
+
+def read_example(format_name, chunks):
+    """Decode incrementally and buffer the tiny fixture for field parsing."""
+    decoder = codecs.getincrementaldecoder("utf-8-sig")()
+    text = "".join(decoder.decode(chunk) for chunk in chunks) + decoder.decode(b"", final=True)
+    fields, deltas = [], []
+    # The last fragment is the incomplete line after the last terminator.
+    for line in re.split(r"\r\n|\r|\n", text)[:-1]:
+        if line:
+            field, _, value = line.partition(":")
+            if field == "data":
+                fields.append(value.removeprefix(" "))
+            continue
+        if not fields:
+            continue
+        data = "\n".join(fields)
+        fields.clear()
+        if format_name == "chat" and data == "[DONE]":
+            break
+        obj = json.loads(data)
+        if format_name == "chat":
+            value = obj["choices"][0]["delta"].get("content")
+        elif obj["type"] == "content_block_delta":
+            value = obj["delta"].get("text")
+        else:
+            continue
+        if isinstance(value, str):
+            deltas.append(value)
+    return deltas
+
+
+def plans(raw):
+    yield "whole", [raw]
+    yield "byte", [raw[i:i + 1] for i in range(len(raw))]
+    for i in range(1, len(raw)):
+        yield f"split:{i}", [raw[:i], raw[i:]]
+
+
+def check_text(read, case_id=None):
+    if not callable(read):
+        raise TypeError("Expected a text delta reader")
+    cases = json.loads(Path(__file__).with_name("text-cases.json").read_text(encoding="utf-8"))
+    report = {"checked": 0, "failed": 0}
+    for case in cases:
+        if case_id is not None and case["id"] != case_id:
+            continue
+        for plan, chunks in plans(case["wire"].encode("utf-8")):
+            report["checked"] += 1
+            try:
+                if read(case["format"], chunks) == case["deltas"]:
+                    continue
+                reason = "deltas"
+            except Exception:
+                reason = "reader-threw"
+            report["failed"] += 1
+            report.setdefault("first", {"id": case["id"], "plan": plan, "reason": reason})
+    if not report["checked"]:
+        raise ValueError("Unknown text case")
+    return report
+
+
+def broken(format_name, chunks):
+    text = "".join(chunk.decode("utf-8", errors="replace") for chunk in chunks)
+    return read_example(format_name, [text.encode("utf-8")])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--broken", action="store_true", help="demonstrate per-chunk decoding")
+    parser.add_argument("case_id", nargs="?")
+    args = parser.parse_args()
+    try:
+        result = check_text(broken if args.broken else read_example, args.case_id)
+    except ValueError as error:
+        parser.error(str(error))
+    print(json.dumps(result, separators=(",", ":")))
+    raise SystemExit(int(result["failed"] > 0))
