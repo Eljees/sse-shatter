@@ -35,6 +35,29 @@ node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
 
 Expected results are `PASS 1 case`, `PASS 291 cases` and `PASS 229 cases`. The working [incremental reader](examples/streaming.mjs) preserves decoder state and flushes once at the end. The [Web Streams example](examples/web.mjs) uses a local `Response` and `TextDecoderStream`.
 
+## Check the text your application actually receives
+
+An SDK can finish normally after silently dropping an event. [Run this example](test/provider.test.mjs) from a checkout with Node.js 20 or later.
+
+```sh
+node --test test/provider.test.mjs
+```
+
+The example sends two deltas, `Olá ` and `ação`, followed by `[DONE]`. A reader that parses each network chunk separately loses text at 115 of 134 possible single cuts. These are all positions in one synthetic response, not a production failure rate. The same fixture reproduced [a split-event bug in a provider](https://github.com/Helicone/ai-sdk-provider/pull/29).
+
+To use your own reader, save this next to the README and replace the second import with your code.
+
+```js
+import { probe } from './examples/provider.mjs';
+import { readText } from './my-app.mjs';
+
+const result = await probe(response => readText(response));
+console.log(result);
+if (!result.ok) process.exitCode = 1;
+```
+
+[The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
+
 ## Test a real SSE library
 
 The [optional eventsource-parser adapter](examples/eventsource-parser.mjs) preserves UTF-8 decoder state and the last event ID across callbacks. Try it in a clean checkout with Node 22.12+:
