@@ -68,7 +68,10 @@ export async function check(parser, input, options = {}) {
   for (const plan of plans(bytes.length, options)) {
     const chunks = replay(bytes, plan);
     const truncate = plan.startsWith('prefix:');
-    const expected = truncate ? reference(chunks[0] ?? '') : complete;
+    // A disconnect can follow several reads. Compare all delivered bytes.
+    const expected = truncate
+      ? reference(bytes.subarray(0, chunks.reduce((n, chunk) => n + chunk.length, 0)))
+      : complete;
     const count = chunks.length;
     const boundaries = [];
     if (options.isolate && count > 2) {

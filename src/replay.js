@@ -41,9 +41,15 @@ function* cuts(bytes, plan) {
 export function replay(input, plan) {
   const bytes = toBytes(input);
   if (typeof plan !== 'string') throw new TypeError('Expected case name');
-  if (/^prefix:(0|[1-9]\d{0,9})$/.test(plan)) {
-    const end = Number(plan.slice(7));
+  const prefix = /^prefix:(0|[1-9]\d{0,9})(?:@split:([1-9]\d{0,9}))?$/.exec(plan);
+  if (prefix) {
+    const end = Number(prefix[1]);
     if (end >= bytes.length) throw new RangeError('Expected a shorter prefix');
+    if (prefix[2] !== undefined) {
+      const cut = Number(prefix[2]);
+      if (cut >= end) throw new RangeError('Expected a cut inside the prefix');
+      return [bytes.slice(0, cut), bytes.slice(cut, end)];
+    }
     return end ? [bytes.slice(0, end)] : [];
   }
   const chunks = [];
