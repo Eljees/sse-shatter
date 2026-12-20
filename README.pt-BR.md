@@ -58,6 +58,25 @@ if (!result.ok) process.exitCode = 1;
 
 [O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
 
+## Reproduza 28 casos de texto em qualquer linguagem
+
+[Baixe as amostras](examples/text-cases.json). Um leitor pode decodificar todos os bytes corretamente e ainda perder um evento inteiro se procurar apenas `data: ` com espaço. Experimente `chat.compact`, sem espaço, e `chat.one-lf`, sem a linha vazia final.
+
+Execute um dos exemplos na raiz do projeto. Os dois usam o mesmo arquivo.
+
+```sh
+node examples/check-text.mjs
+python -I -B examples/check_text.py
+```
+
+O resultado esperado é `{"checked":2394,"failed":0}`. Acrescente `--broken chat.utf8` a qualquer comando para provocar uma falha. Dos 74 cortes individuais, oito separam partes de um caractere. A leitura byte a byte também falha. A leitura integral passa. Os casos são fictícios e não medem a taxa de erro em produção.
+
+- Codifique cada `wire` em UTF-8, preservando todas as quebras de linha e ocorrências de U+FEFF. Reinicie o leitor a cada teste. Envie tudo de uma vez, um byte por vez e depois em dois blocos para cada posição de corte entre bytes.
+- Passe o campo `format` (`chat` ou `messages`) e os blocos ao seu leitor. Compare a lista ordenada de fragmentos de texto emitidos com `deltas`, inclusive quando ela estiver vazia. Em [JavaScript](examples/check-text.mjs), chame `await checkText(read, 'chat.compact')`. Em [Python 3.10+](examples/check_text.py), use `check_text(read, 'chat.compact')`. Omita o identificador para testar tudo.
+- São fragmentos mínimos de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) e [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) para testar a separação dos eventos. Um SDK pode exigir eventos adicionais. O texto esperado segue as [regras de envio do SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remova apenas a primeira marca de ordem de bytes (BOM) no início, una campos de dados consecutivos com LF e descarte o evento inacabado no fim da transmissão. O aplicativo pode informar separadamente que a resposta foi interrompida.
+
+Os leitores Node dos exemplos tratam a marca inicial explicitamente para evitar [uma falha ao dividir a sequência](https://github.com/nodejs/node/issues/67561). Os casos `double-bom` e `embedded-bom` verificam se uma segunda marca ou um U+FEFF no conteúdo permanece após a decodificação.
+
 ## Teste com uma biblioteca de streaming
 
 O [adaptador opcional de eventsource-parser](examples/eventsource-parser.mjs) preserva o estado do leitor UTF-8 e o último ID de evento entre chamadas. Em uma cópia limpa com Node 22.12 ou superior, rode
