@@ -35,6 +35,29 @@ node bin/cli.js check examples/web.mjs --events --fixture edges --all-cuts
 
 Os resultados esperados são `PASS 1 case`, `PASS 291 cases` e `PASS 229 cases`. O [leitor incremental](examples/streaming.mjs) mantém o estado do decodificador entre os fragmentos e o finaliza uma vez. O [exemplo de Web Streams](examples/web.mjs) usa uma `Response` local e `TextDecoderStream`.
 
+## Confira o texto que chega ao aplicativo
+
+Um SDK pode terminar a transmissão sem avisar que perdeu um evento. [Rode o exemplo](test/provider.test.mjs) na raiz do repositório com Node.js 20 ou mais recente.
+
+```sh
+node --test test/provider.test.mjs
+```
+
+O exemplo envia `Olá ` e `ação` em dois eventos e termina com `[DONE]`. Um leitor que interpreta cada bloco da rede isoladamente perde texto em 115 dos 134 cortes possíveis dessa resposta sintética. Essa contagem não estima a frequência de erros em produção. A mesma amostra reproduziu [uma falha no leitor do Helicone](https://github.com/Helicone/ai-sdk-provider/pull/29).
+
+Para testar seu leitor, salve o código abaixo em um arquivo `.mjs` ao lado deste README e ajuste a segunda importação.
+
+```js
+import { probe } from './examples/provider.mjs';
+import { readText } from './meu-app.mjs';
+
+const result = await probe(response => readText(response));
+console.log(result);
+if (!result.ok) process.exitCode = 1;
+```
+
+[O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
+
 ## Teste com uma biblioteca de streaming
 
 O [adaptador opcional de eventsource-parser](examples/eventsource-parser.mjs) preserva o estado do leitor UTF-8 e o último ID de evento entre chamadas. Em uma cópia limpa com Node 22.12 ou superior, rode
