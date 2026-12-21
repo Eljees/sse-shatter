@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reference } from 'sse-shatter';
-import { probeDelivery } from '../examples/delivery.mjs';
+import { probeDelivery } from 'sse-shatter/probes';
 
 // Tiny fixture only. Re-read each prefix to isolate delivery from parsing.
 async function incremental({ stream, onChunk }) {
