@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { probe } from '../examples/provider.mjs';
+import { probe } from 'sse-shatter/probes';
 
 // Minimal readers for this fixture only. Each JSON object occupies one line.
 function textFromLines(input) {
