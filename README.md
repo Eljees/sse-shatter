@@ -58,6 +58,21 @@ if (!result.ok) process.exitCode = 1;
 
 [The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
 
+## Does the first event arrive before the next read?
+
+Try [this two-read case](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) with a sequential reader. The first read ends in `\r\r`, enough to dispatch event 1. The second starts with the matching LF and carries event 2. A reader that buffers until EOF can return the right values and still leave the user waiting.
+
+From a checkout, run `node --test test/delivery.test.mjs`. To try your reader, save this beside the README and adapt the second import.
+
+```js
+import { probeDelivery } from './examples/delivery.mjs';
+import { read } from './my-reader.mjs';
+
+console.log(await probeDelivery(read));
+```
+
+Return a promise from `read({ stream, onChunk })` that settles after consuming the stream. Call `onChunk` with each parsed JSON object. [The probe](examples/delivery.mjs) reports the callback count before each pull, including the pull that closes the stream. Expect `beforePull: [0, 1, 2]`. A buffered reader can give `[0, 0, 0]` with `received: 2`. This checks order without timers. Readers that prefetch, tee or batch callbacks need a different contract.
+
 ## Replay 28 text cases in any language
 
 [Download the fixtures](examples/text-cases.json). A reader can decode every byte correctly and still drop a whole event if it only looks for `data: ` with a space. Try `chat.compact`, which has no space, and `chat.one-lf`, which has no terminating blank line.
