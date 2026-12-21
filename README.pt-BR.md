@@ -10,6 +10,17 @@ Descubra em qual byte seu leitor de Server-Sent Events perde texto. Passe a mesm
 
 Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endereço para reproduzir o mesmo corte ou abra [docs/index.html](docs/index.html) sem internet.
 
+## Use nos seus testes
+
+Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
+
+```sh
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.4.0/sse-shatter-0.4.0.tgz
+node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
+```
+
+O resultado esperado é `2`, um fragmento por byte UTF-8. Use [probe](#confira-o-texto-que-chega-ao-aplicativo) para conferir o texto final ou [probeDelivery](#o-primeiro-evento-chega-antes-da-próxima-leitura) para conferir quando cada evento chega. Os dois estão disponíveis em `sse-shatter/probes` com declarações de tipos para TypeScript. Funcionam offline com o seu leitor local. Os exemplos de linha de comando abaixo usam uma cópia do repositório.
+
 ## Reproduza a perda de um caractere
 
 Na raiz do repositório, execute o comando abaixo. Não é preciso instalar nada.
@@ -45,10 +56,10 @@ node --test test/provider.test.mjs
 
 O exemplo envia `Olá ` e `ação` em dois eventos e termina com `[DONE]`. Um leitor que interpreta cada bloco da rede isoladamente perde texto em 115 dos 134 cortes possíveis dessa resposta sintética. Essa contagem não estima a frequência de erros em produção. A mesma amostra reproduziu [uma falha no leitor do Helicone](https://github.com/Helicone/ai-sdk-provider/pull/29).
 
-Para testar seu leitor, salve o código abaixo em um arquivo `.mjs` ao lado deste README e ajuste a segunda importação.
+Salve o código abaixo em um arquivo `.mjs` no seu projeto e ajuste a segunda importação para usar seu leitor.
 
 ```js
-import { probe } from './examples/provider.mjs';
+import { probe } from 'sse-shatter/probes';
 import { readText } from './meu-app.mjs';
 
 const result = await probe(response => readText(response));
@@ -62,13 +73,15 @@ if (!result.ok) process.exitCode = 1;
 
 Experimente [este caso de duas leituras](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) com um leitor sequencial. A primeira leitura termina em `\r\r`, o suficiente para emitir o evento 1. A segunda começa com o LF que completa a quebra de linha e traz o evento 2. Um leitor que guarda tudo até o fim pode devolver os valores certos e ainda deixar o usuário esperando.
 
-Na pasta do repositório, rode `node --test test/delivery.test.mjs`. Para experimentar seu leitor, salve o trecho a seguir ao lado do README e ajuste a segunda importação.
+Na pasta do repositório, rode `node --test test/delivery.test.mjs`. Para experimentar seu leitor, salve o trecho a seguir no seu projeto e ajuste a segunda importação.
 
 ```js
-import { probeDelivery } from './examples/delivery.mjs';
+import { probeDelivery } from 'sse-shatter/probes';
 import { read } from './meu-leitor.mjs';
 
-console.log(await probeDelivery(read));
+const result = await probeDelivery(read);
+console.log(result);
+if (!result.ok) process.exitCode = 1;
 ```
 
 A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui depois de consumir o fluxo. Chame `onChunk` com cada objeto JSON interpretado. [O exemplo](examples/delivery.mjs) registra quantas chamadas ocorreram antes de cada pedido de dados, incluindo o que encerra o fluxo. O esperado é `beforePull: [0, 1, 2]`. Um leitor que espera o fim pode retornar `[0, 0, 0]` com `received: 2`. O teste verifica a ordem sem usar cronômetros. Leitores que antecipam leituras, duplicam o fluxo ou agrupam respostas precisam de outro critério.

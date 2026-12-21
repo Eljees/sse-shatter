@@ -10,6 +10,17 @@ Find the byte that breaks your Server-Sent Events reader. Run the same response 
 
 Move the cut from byte 52 to 53. The recovered letter changes without changing a single input byte. Share the URL to replay that cut, or open [docs/index.html](docs/index.html) offline.
 
+## Use it in your tests
+
+With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
+
+```sh
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.4.0/sse-shatter-0.4.0.tgz
+node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
+```
+
+Expect `2`, one chunk per UTF-8 byte. Use [probe](#check-the-text-your-application-actually-receives) to check the final text or [probeDelivery](#does-the-first-event-arrive-before-the-next-read) to check when events arrive. Both are available from `sse-shatter/probes` with TypeScript declarations. They run offline with your local reader. The CLI examples below use a source checkout.
+
 ## Reproduce a lost character
 
 Run these commands from a checkout. No install step is needed.
@@ -45,10 +56,10 @@ node --test test/provider.test.mjs
 
 The example sends two deltas, `Olá ` and `ação`, followed by `[DONE]`. A reader that parses each network chunk separately loses text at 115 of 134 possible single cuts. These are all positions in one synthetic response, not a production failure rate. The same fixture reproduced [a split-event bug in a provider](https://github.com/Helicone/ai-sdk-provider/pull/29).
 
-To use your own reader, save this next to the README and replace the second import with your code.
+Save this in your project as a `.mjs` file and point the second import at your reader.
 
 ```js
-import { probe } from './examples/provider.mjs';
+import { probe } from 'sse-shatter/probes';
 import { readText } from './my-app.mjs';
 
 const result = await probe(response => readText(response));
@@ -62,13 +73,15 @@ if (!result.ok) process.exitCode = 1;
 
 Try [this two-read case](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) with a sequential reader. The first read ends in `\r\r`, enough to dispatch event 1. The second starts with the matching LF and carries event 2. A reader that buffers until EOF can return the right values and still leave the user waiting.
 
-From a checkout, run `node --test test/delivery.test.mjs`. To try your reader, save this beside the README and adapt the second import.
+From a checkout, run `node --test test/delivery.test.mjs`. To try your reader, save this in your project and adapt the second import.
 
 ```js
-import { probeDelivery } from './examples/delivery.mjs';
+import { probeDelivery } from 'sse-shatter/probes';
 import { read } from './my-reader.mjs';
 
-console.log(await probeDelivery(read));
+const result = await probeDelivery(read);
+console.log(result);
+if (!result.ok) process.exitCode = 1;
 ```
 
 Return a promise from `read({ stream, onChunk })` that settles after consuming the stream. Call `onChunk` with each parsed JSON object. [The probe](examples/delivery.mjs) reports the callback count before each pull, including the pull that closes the stream. Expect `beforePull: [0, 1, 2]`. A buffered reader can give `[0, 0, 0]` with `received: 2`. This checks order without timers. Readers that prefetch, tee or batch callbacks need a different contract.
