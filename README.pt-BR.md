@@ -58,6 +58,21 @@ if (!result.ok) process.exitCode = 1;
 
 [O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
 
+## O primeiro evento chega antes da próxima leitura?
+
+Experimente [este caso de duas leituras](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) com um leitor sequencial. A primeira leitura termina em `\r\r`, o suficiente para emitir o evento 1. A segunda começa com o LF que completa a quebra de linha e traz o evento 2. Um leitor que guarda tudo até o fim pode devolver os valores certos e ainda deixar o usuário esperando.
+
+Na pasta do repositório, rode `node --test test/delivery.test.mjs`. Para experimentar seu leitor, salve o trecho a seguir ao lado do README e ajuste a segunda importação.
+
+```js
+import { probeDelivery } from './examples/delivery.mjs';
+import { read } from './meu-leitor.mjs';
+
+console.log(await probeDelivery(read));
+```
+
+A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui depois de consumir o fluxo. Chame `onChunk` com cada objeto JSON interpretado. [O exemplo](examples/delivery.mjs) registra quantas chamadas ocorreram antes de cada pedido de dados, incluindo o que encerra o fluxo. O esperado é `beforePull: [0, 1, 2]`. Um leitor que espera o fim pode retornar `[0, 0, 0]` com `received: 2`. O teste verifica a ordem sem usar cronômetros. Leitores que antecipam leituras, duplicam o fluxo ou agrupam respostas precisam de outro critério.
+
 ## Reproduza 28 casos de texto em qualquer linguagem
 
 [Baixe as amostras](examples/text-cases.json). Um leitor pode decodificar todos os bytes corretamente e ainda perder um evento inteiro se procurar apenas `data: ` com espaço. Experimente `chat.compact`, sem espaço, e `chat.one-lf`, sem a linha vazia final.

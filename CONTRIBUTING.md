@@ -19,11 +19,13 @@ Never attach real model traffic, authorization headers, keys, customer content o
 ## Useful contributions
 
 * **Two-boundary failures.** Construct a reader that fails only when two specific cuts occur together. Propose a bounded pair search with exact replay syntax. Demonstrate its cost and keep the single-cut output compatible.
-* **Abrupt disconnects after a fragmented prefix.** The existing prefix plan sends a single chunk. Design composable syntax for splitting a prefix and test a cut inside an emoji before disconnect. A partial final event must stay undispatched.
+* **Incremental delivery.** The [delivery example](examples/delivery.mjs) assumes sequential reads. If your SDK reads ahead, share a synthetic case that distinguishes a bounded read-ahead from buffering until EOF. Describe when the first callback should run and how to test it without a wall-clock threshold.
 * **Another language.** Show how a Go or Rust test can consume the JSON produced by `emit` and replay the bytes without concatenating the chunks. Include exact input and expected events. Avoid new runtime dependencies in the Node package.
 * **Field behavior.** Add a minimal regression for a behavior that differs across readers. Cite the [HTML event interpretation rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) and explain the difference between framing and JSON validity.
 
 ## Review checklist
+
+Split reads followed by a disconnect are covered by [the prefix tests](test/disconnect.test.js). Use `prefix:117@split:52` on the delta fixture to reproduce that case.
 
 1. Keep a change focused. Add a failing test that describes the defect before the fix.
 2. Preserve dispatch order, repeated seed results, arbitrary bytes and the no-payload diagnostic boundary.
